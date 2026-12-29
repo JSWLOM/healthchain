@@ -1,3 +1,6 @@
+const dns = require('node:dns');
+dns.setServers(['8.8.8.8', '8.8.4.4']); // Force Google DNS resolution
+
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
@@ -12,16 +15,17 @@ require('dotenv').config();
 const app = express();
 
 // --- SECURE CORS CONFIGURATION ---
-// This allows your specific Vercel frontend to talk to this backend
-const corsOptions = {
-    origin: 'https://healthchain-frontend.vercel.app',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
-    optionsSuccessStatus: 200
-};
+const allowedOrigins = [
+  'https://healthchain.jswlom.space',
+  'https://healthchain-frontend.vercel.app',
+];
 
-app.use(cors(corsOptions));
+app.use(cors({
+  origin: allowedOrigins,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  credentials: true
+}));
+
 app.use(express.json());
 
 const pinata = new pinataSDK(process.env.PINATA_API_KEY, process.env.PINATA_SECRET_API_KEY);
@@ -166,22 +170,32 @@ app.post('/api/diagnostic/records', async (req, res) => {
 });
 
 app.post('/api/login/:role', async (req, res) => {
-    const { role } = req.params;
-    const idField = role === 'patient' ? 'patientId' : role === 'doctor' ? 'doctorId' : 'diagnosticId';
-    const Model = role === 'patient' ? Patient : role === 'doctor' ? Doctor : DiagnosticCenter;
-    const user = await Model.findOne({ [idField]: req.body[idField] });
-    if (!user || !(await bcrypt.compare(req.body.password, user.password))) return res.status(401).json({ message: 'Invalid.' });
-    res.json({ user: { id: user[idField], name: user.name, role } });
+    try {
+        const { role } = req.params;
+        const idField = role === 'patient' ? 'patientId' : role === 'doctor' ? 'doctorId' : 'diagnosticId';
+        const Model = role === 'patient' ? Patient : role === 'doctor' ? Doctor : DiagnosticCenter;
+        const user = await Model.findOne({ [idField]: req.body[idField] });
+        if (!user || !(await bcrypt.compare(req.body.password, user.password))) return res.status(401).json({ message: 'Invalid.' });
+        res.json({ user: { id: user[idField], name: user.name, role } });
+    } catch (error) {
+        console.error('Login Error:', error);
+        res.status(500).json({ message: error.message });
+    }
 });
 
 app.post('/api/register/:role', async (req, res) => {
-    const { role } = req.params;
-    const hashed = await bcrypt.hash(req.body.password, 10);
-    const idField = role === 'patient' ? 'patientId' : role === 'doctor' ? 'doctorId' : 'diagnosticId';
-    const id = await getNextId(idField, role.toUpperCase(), role === 'patient' ? 1001 : role === 'doctor' ? 2001 : 3001);
-    const newUser = new (role === 'patient' ? Patient : role === 'doctor' ? Doctor : DiagnosticCenter)({ name: req.body.name, password: hashed, [idField]: id });
-    await newUser.save();
-    res.json({ [idField]: id });
+    try {
+        const { role } = req.params;
+        const hashed = await bcrypt.hash(req.body.password, 10);
+        const idField = role === 'patient' ? 'patientId' : role === 'doctor' ? 'doctorId' : 'diagnosticId';
+        const id = await getNextId(idField, role.toUpperCase(), role === 'patient' ? 1001 : role === 'doctor' ? 2001 : 3001);
+        const newUser = new (role === 'patient' ? Patient : role === 'doctor' ? Doctor : DiagnosticCenter)({ name: req.body.name, password: hashed, [idField]: id });
+        await newUser.save();
+        res.json({ [idField]: id });
+    } catch (error) {
+        console.error('Register Error:', error);
+        res.status(500).json({ message: error.message });
+    }
 });
 
 const PORT = process.env.PORT || 5000;
