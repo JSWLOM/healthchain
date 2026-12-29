@@ -464,7 +464,7 @@ function LandingPage() {
                     </motion.p>
                     <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
                         <motion.a 
-                            href="https://www.linkedin.com/in/om-jaiswal-1b315126b/" 
+                            href="https://jswlom.space" 
                             target="_blank" 
                             rel="noopener noreferrer" 
                             className={`p-8 rounded-2xl border block transition-all ${cardBg}`}
